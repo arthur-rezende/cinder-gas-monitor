@@ -230,24 +230,24 @@ with st.sidebar:
 
     st.subheader("Cooler")
     c1, c2, c3 = st.columns(3)
-    if c1.button("Ligar", use_container_width=True):
+    if c1.button("Ligar", width="stretch"):
         enviar("fan", "LIGAR")
-    if c2.button("Desligar", use_container_width=True):
+    if c2.button("Desligar", width="stretch"):
         enviar("fan", "DESLIGAR")
-    if c3.button("Auto", use_container_width=True):
+    if c3.button("Auto", width="stretch"):
         enviar("fan", "AUTO")
 
     st.subheader("Alarme")
     a1, a2 = st.columns(2)
-    if a1.button("🔇 Silenciar", use_container_width=True):
+    if a1.button("🔇 Silenciar", width="stretch"):
         enviar("mute", "SILENCIAR")
-    if a2.button("🔔 Reativar", use_container_width=True):
+    if a2.button("🔔 Reativar", width="stretch"):
         enviar("mute", "REATIVAR")
 
     st.subheader("Pânico")
-    if st.button("🚨 Ativar pânico", type="primary", use_container_width=True):
+    if st.button("🚨 Ativar pânico", type="primary", width="stretch"):
         enviar("panic", "ATIVAR")
-    if st.button("Desativar pânico", use_container_width=True):
+    if st.button("Desativar pânico", width="stretch"):
         enviar("panic", "DESATIVAR")
 
     st.divider()
@@ -263,7 +263,7 @@ with st.sidebar:
         if st.button(
             "Calibrar sensores",
             disabled=not confirmar_calibracao,
-            use_container_width=True,
+            width="stretch",
         ):
             enviar("calibrate", "CALIBRAR")
 
@@ -313,13 +313,13 @@ def painel():
 
     with st.expander("🎛️ Comandos rápidos", expanded=False):
         q1, q2, q3, q4 = st.columns(4)
-        if q1.button("🚨 Ativar pânico", type="primary", use_container_width=True, key="q_panic_on"):
+        if q1.button("🚨 Ativar pânico", type="primary", width="stretch", key="q_panic_on"):
             enviar("panic", "ATIVAR")
-        if q2.button("Desativar pânico", use_container_width=True, key="q_panic_off"):
+        if q2.button("Desativar pânico", width="stretch", key="q_panic_off"):
             enviar("panic", "DESATIVAR")
-        if q3.button("🔇 Silenciar", use_container_width=True, key="q_mute"):
+        if q3.button("🔇 Silenciar", width="stretch", key="q_mute"):
             enviar("mute", "SILENCIAR")
-        if q4.button("🔔 Reativar", use_container_width=True, key="q_unmute"):
+        if q4.button("🔔 Reativar", width="stretch", key="q_unmute"):
             enviar("mute", "REATIVAR")
 
     if ultima is None:
@@ -377,7 +377,7 @@ def painel():
     with abas[0]:
         st.plotly_chart(
             grafico_combinado(df, [("ch4", "CH₄"), ("co2", "CO₂"), ("smoke", "Fumaça")]),
-            use_container_width=True,
+            width="stretch",
             config=PLOTLY_CONFIG,
             key="graf_combinado",
         )
@@ -392,7 +392,7 @@ def painel():
         with aba:
             st.plotly_chart(
                 grafico_individual(df, campo, titulo, unidade),
-                use_container_width=True,
+                width="stretch",
                 config=PLOTLY_CONFIG,
                 key=f"graf_{campo}",
             )
@@ -429,7 +429,7 @@ def painel():
         if selecionados:
             st.plotly_chart(
                 grafico_combinado(df, [(k, GASES_SECUNDARIOS[k][0]) for k in selecionados]),
-                use_container_width=True,
+                width="stretch",
                 config=PLOTLY_CONFIG,
                 key="graf_secundarios",
             )
@@ -451,7 +451,7 @@ def painel():
                     for e in eventos
                 ]
             ),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
     else:
