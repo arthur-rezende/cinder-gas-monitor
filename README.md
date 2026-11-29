@@ -27,6 +27,7 @@ cinder-gas-monitor/
 │   ├── firmware_device/    # Firmware principal (veja README próprio)
 │   └── firmware_debug/     # Sketch auxiliar de diagnóstico
 ├── .streamlit/             # Configurações do Streamlit (mobile / Cloud)
+├── setup_env.py            # Script de setup automático (.venv, pip e .env)
 └── requirements.txt
 ```
 
@@ -36,20 +37,29 @@ cinder-gas-monitor/
 
 ## Como Rodar Localmente
 
-### 1. Ambiente Python
+### Opção rápida (script automático)
+Cria o `.venv`, instala as dependências e configura o `backend/.env` de forma interativa:
+```powershell
+python setup_env.py
+```
+*(Use `python setup_env.py --yes --run` para configurar tudo com os padrões e já abrir o dashboard.)*
+
+### Opção manual
+
+#### 1. Ambiente Python
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-### 2. Configuração
+#### 2. Configuração
 Copie `backend/.env.example` para `backend/.env` e ajuste se necessário (por padrão usa `broker.hivemq.com`):
 ```powershell
 Copy-Item backend\.env.example backend\.env
 ```
 
-### 3. Executar o Dashboard
+#### 3. Executar o Dashboard
 ```powershell
 streamlit run dashboard/app.py
 ```
