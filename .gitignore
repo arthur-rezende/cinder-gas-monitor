@@ -3,11 +3,12 @@ venv/
 .venv/
 
 # Cache do Python
-_pycache_/
+__pycache__/
 *.pyc
 
 # Segredos (senha do broker)
 .env
+.streamlit/secrets.toml
 
 # Banco local e logs
 *.db
@@ -20,5 +21,8 @@ _pycache_/
 .vscode/
 .idea/
 
-conexão ao banco de dados
+# Conexão ao banco de dados
 backend/.env
+
+# Binários locais
+*.exe

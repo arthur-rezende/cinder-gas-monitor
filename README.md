@@ -1,7 +1,85 @@
-# cinder-gas-monitor
-O Projeto Cinder entrega um sistema embarcado, arquitetado sobre o microcontrolador ESP32, que opera como um agente autônomo de mitigação de riscos. O sistema é estruturado em quatro atividades:
-Leitura ininterrupta utilizando o sensor MQ-4 (calibrado para metano de 200 a 10.000 ppm) e MQ-135 (qualidade do ar e gases tóxicos de 10 a 1.000 ppm). Esses dados são correlacionados com o monitoramento térmico (DS18B20).
-Em vez de reagir apenas a tetos fixos, o sistema processa a taxa de variação (velocidade de aumento) da concentração de gás e, com base nisso, categoriza a atmosfera dinamicamente em três níveis (Normal, Atenção e Perigo).
-Ao detectar a violação dos limiares de segurança, o hardware reage em milissegundos. Além do alarme local (sinalização visual e buzzer), o sistema energiza imediatamente a ventilação forçada (cooler) para dispersar ativamente o bolsão de gás e quebrar a cadeia de explosividade/toxicidade do ambiente.
-Transmissão contínua do estado do sistema via protocolo MQTT, permitindo integração direta com dashboards para gestores remotos. Localmente, o sistema conta com redundância de hardware em um painel físico (enclosure), oferecendo intervenção manual de pânico (exaustão imediata) e supressão temporária de alarmes sonoros.
+# 🔥 Cinder Gas Monitor
 
+Sistema embarcado e plataforma de monitoramento em tempo real para detecção e mitigação de vazamento de gases e anomalias térmicas, arquitetado sobre **ESP32** com comunicação via **MQTT** e dashboard interativo em **Streamlit**.
+
+## Visão Geral
+
+- **Monitoramento contínuo:** leitura dos sensores **MQ-4** (metano/GLP/propano/H₂/fumaça), **MQ-135** (CO₂/CO/álcool/NH₄/tolueno/acetona) e **DS18B20** (temperatura).
+- **Classificação de risco e atuação local:** categoriza o ambiente em **Normal**, **Atenção** e **Perigo** (com confirmação de leituras consecutivas contra ruído), acionando localmente sinalização visual (LED RGB), alarme sonoro (buzzer) e ventilação forçada (relé/cooler).
+- **Redundância física:** painel local com botões de **Pânico** (exaustão e alarme imediatos), **Silenciar alarme** (60 s), recalibração de `R0` e abertura do portal Wi-Fi/MQTT.
+- **Dashboard remoto responsivo:** visualização em tempo real de telemetria, gráficos individuais e combinados, filtro de período, histórico de alertas e envio de comandos remotos (`fan`, `mute`, `panic`, `calibrate`), adaptado para desktop e celular.
+
+---
+
+## Estrutura do Repositório
+
+```text
+cinder-gas-monitor/
+├── dashboard/              # Interface web responsiva (Streamlit + Plotly)
+│   └── app.py
+├── backend/                # Cliente MQTT, modelos Pydantic e camada de dados
+│   ├── config.py           # Carrega .env e st.secrets (Streamlit Cloud)
+│   ├── models.py           # Leitura, EstadoAtuadores e Evento
+│   ├── .env.example
+│   ├── data/               # Repositório em memória (futuro SQLite em db.py)
+│   └── ingestor/           # Cliente MQTT, handlers e ponto de entrada standalone
+├── firmware/               # Código da ESP32
+│   ├── firmware_device/    # Firmware principal (veja README próprio)
+│   └── firmware_debug/     # Sketch auxiliar de diagnóstico
+├── .streamlit/             # Configurações do Streamlit (mobile / Cloud)
+└── requirements.txt
+```
+
+> Para pinagem, calibração de sensores MQ, configuração Wi-Fi/MQTT e contrato completo de tópicos da ESP32, consulte [firmware/firmware_device/README.md](firmware/firmware_device/README.md).
+
+---
+
+## Como Rodar Localmente
+
+### 1. Ambiente Python
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Configuração
+Copie `backend/.env.example` para `backend/.env` e ajuste se necessário (por padrão usa `broker.hivemq.com`):
+```powershell
+Copy-Item backend\.env.example backend\.env
+```
+
+### 3. Executar o Dashboard
+```powershell
+streamlit run dashboard/app.py
+```
+
+Para acessar pelo **celular na mesma rede Wi-Fi**, inicie com:
+```powershell
+streamlit run dashboard/app.py --server.address 0.0.0.0
+```
+E abra `http://<IP-DO-PC>:8501` no navegador do celular.
+
+### 4. Executar apenas o Ingestor (opcional)
+```powershell
+python -m backend.ingestor.main
+```
+
+---
+
+## Deploy no Streamlit Community Cloud
+
+1. Acesse [share.streamlit.io](https://share.streamlit.io) e clique em **Create app**.
+2. Selecione este repositório, branch `main` e defina **Main file path** como `dashboard/app.py`.
+3. *(Opcional)* Configure variáveis em **Advanced settings → Secrets** (ex.: `MQTT_HOST`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASSWORD`, `DEVICE_ID`).
+4. Clique em **Deploy**.
+
+---
+
+## To-Do
+
+- [ ] **Persistência em SQLite:** implementar `backend/data/db.py` e repositório SQLite para manter histórico após reinícios e desacoplar ingestor e dashboard.
+- [ ] **Testes automatizados (`pytest`):** cobrir modelos Pydantic, handlers MQTT, cliente MQTT e repositório.
+- [ ] **Taxa de variação no firmware:** adicionar detecção por velocidade de aumento da concentração de gás em `calculateRisk()`.
+- [ ] **Segurança MQTT no firmware:** suportar autenticação (`user`/`password`) e `device_id` configurável (evitando conflito em brokers públicos).
+- [ ] **Tópico `buttons` no backend:** registrar handler para `cinder/<device>/buttons` em `backend/ingestor/handlers.py`.

@@ -1,4 +1,4 @@
-# broker, tópicos, limiares (via .env)
+# broker, tópicos, limiares (via .env ou st.secrets no Streamlit Cloud)
 
 import os
 from pathlib import Path
@@ -9,32 +9,45 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _get(nome: str, padrao: str | None = None) -> str | None:
+    valor = os.getenv(nome)
+    if valor is not None:
+        return valor
+    try:
+        import streamlit as st
+        if nome in st.secrets:
+            return str(st.secrets[nome])
+    except Exception:
+        pass
+    return padrao
+
+
 def _float(nome: str, padrao: float) -> float:
-    return float(os.getenv(nome, padrao))
+    return float(_get(nome, str(padrao)))
 
 
 # Broker
-MQTT_HOST = os.getenv("MQTT_HOST", "localhost")
-MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
-MQTT_USER = os.getenv("MQTT_USER") or None
-MQTT_PASSWORD = os.getenv("MQTT_PASSWORD") or None
+MQTT_HOST = _get("MQTT_HOST", "broker.hivemq.com")
+MQTT_PORT = int(_get("MQTT_PORT", "1883"))
+MQTT_USER = _get("MQTT_USER") or None
+MQTT_PASSWORD = _get("MQTT_PASSWORD") or None
 
 # Tópicos
-MQTT_BASE_TOPIC = os.getenv("MQTT_BASE_TOPIC", "cinder")
-DEVICE_ID = os.getenv("DEVICE_ID", "esp32")
+MQTT_BASE_TOPIC = _get("MQTT_BASE_TOPIC", "cinder")
+DEVICE_ID = _get("DEVICE_ID", "esp32")
 
 # Memória (integrar banco depois)
-MAX_LEITURAS = int(os.getenv("MAX_LEITURAS", "720"))
-MAX_ALERTAS = int(os.getenv("MAX_ALERTAS", "100"))
+MAX_LEITURAS = int(_get("MAX_LEITURAS", "720"))
+MAX_ALERTAS = int(_get("MAX_ALERTAS", "100"))
 
 # Dashboard
-DASHBOARD_REFRESH_S = int(os.getenv("DASHBOARD_REFRESH_5", "5"))
-TELEMETRIA_TIMEOUT_S = int(os.getenv("TELEMETRIA_TIMEOUT_S", "20"))
+DASHBOARD_REFRESH_S = int(_get("DASHBOARD_REFRESH_S", "5"))
+TELEMETRIA_TIMEOUT_S = int(_get("TELEMETRIA_TIMEOUT_S", "20"))
 
 # Limiares: cópia de firmware/firmware_device/config.h
 # Quem decide o risco é o firmware.
 LIMIARES = {
-    "temperature": {"atencao": _float("TEMP_WARNING", 30.0), "perigo": _float("TEMP_DANGER", 40.0)},
+    "temperature": {"atencao": _float("TEMP_WARNING", 35.0), "perigo": _float("TEMP_DANGER", 45.0)},
     "co2":         {"atencao": _float("CO2_WARNING", 800.0), "perigo": _float("CO2_DANGER", 1500.0)},
     "ch4":         {"atencao": _float("CH4_WARNING", 200.0), "perigo": _float("CH4_DANGER", 800.0)},
     "smoke":       {"atencao": _float("SMOKE_WARNING", 100.0), "perigo": _float("SMOKE_DANGER", 500.0)},
