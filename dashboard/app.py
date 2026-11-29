@@ -179,16 +179,28 @@ def grafico_individual(df: pd.DataFrame, campo: str, titulo: str, unidade: str) 
     )
     limiar = config.LIMIARES.get(campo)
     if limiar:
-        fig.add_hline(y=limiar["atencao"], line_dash="dash", line_color="orange", annotation_text="Atenção")
-        fig.add_hline(y=limiar["perigo"], line_dash="dash", line_color="red", annotation_text="Perigo")
+        fig.add_hline(
+            y=limiar["atencao"],
+            line_dash="dash",
+            line_color="orange",
+            annotation_text="Atenção",
+            annotation_position="top right",
+        )
+        fig.add_hline(
+            y=limiar["perigo"],
+            line_dash="dash",
+            line_color="red",
+            annotation_text="Perigo",
+            annotation_position="top right",
+        )
     fig.update_layout(
-        title=f"{titulo} ({unidade})",
-        height=310,
+        title=dict(text=f"{titulo} ({unidade})", x=0, y=0.96),
+        height=360,
         hovermode="x unified",
         dragmode=False,
-        margin=dict(l=8, r=8, t=42, b=8),
-        xaxis_title=None,
-        yaxis_title=unidade,
+        margin=dict(l=56, r=24, t=64, b=44),
+        xaxis=dict(title=None, automargin=True, nticks=6),
+        yaxis=dict(title=dict(text=unidade, standoff=12), automargin=True),
     )
     return fig
 
@@ -205,14 +217,14 @@ def grafico_combinado(df: pd.DataFrame, campos: list[tuple[str, str]]) -> go.Fig
                 line=dict(width=2),
             )
     fig.update_layout(
-        title="Comparativo de Gases (ppm)",
-        height=320,
+        title=dict(text="Comparativo de Gases (ppm)", x=0, y=0.97),
+        height=380,
         hovermode="x unified",
         dragmode=False,
-        margin=dict(l=8, r=8, t=48, b=8),
-        xaxis_title=None,
-        yaxis_title="ppm",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        margin=dict(l=56, r=24, t=88, b=44),
+        xaxis=dict(title=None, automargin=True, nticks=6),
+        yaxis=dict(title=dict(text="ppm", standoff=12), automargin=True),
+        legend=dict(orientation="h", yanchor="bottom", y=1.04, xanchor="left", x=0),
     )
     return fig
 
@@ -366,13 +378,36 @@ def painel():
         else:
             st.metric("Temperatura", "Sensor inválido", delta="Desconectado", delta_color="inverse")
 
+    # Outros gases (sempre visível abaixo das leituras principais)
+    st.subheader("Outros gases")
+    col_mq135, col_mq4 = st.columns(2)
+    with col_mq135.container(border=True):
+        st.markdown("**MQ-135 — Qualidade do Ar**")
+        g1 = st.columns(3)
+        g1[0].metric("CO", formatar_valor(ultima.co_mq135))
+        g1[1].metric("Álcool", formatar_valor(ultima.alcohol))
+        g1[2].metric("Amônia (NH₄)", formatar_valor(ultima.nh4))
+        g2 = st.columns(3)
+        g2[0].metric("Tolueno", formatar_valor(ultima.toluene))
+        g2[1].metric("Acetona", formatar_valor(ultima.acetone))
+        g2[2].metric("Tensão ADC", formatar_valor(ultima.voltage_mq135, sufixo="V", casas=2))
+
+    with col_mq4.container(border=True):
+        st.markdown("**MQ-4 — Gases Combustíveis**")
+        g3 = st.columns(2)
+        g3[0].metric("GLP", formatar_valor(ultima.lpg))
+        g3[1].metric("Propano", formatar_valor(ultima.propane))
+        g4 = st.columns(2)
+        g4[0].metric("Hidrogênio (H₂)", formatar_valor(ultima.h2))
+        g4[1].metric("Tensão ADC", formatar_valor(ultima.voltage_mq4, sufixo="V", casas=2))
+
     # Histórico filtrado por período
     leituras = repo.ultimas_leituras(DEVICE)
     df_completo = pd.DataFrame([l.model_dump() for l in leituras])
     df = filtrar_periodo(df_completo, st.session_state.get("filtro_periodo", "Últimos 15 min"))
 
     st.subheader("Histórico de telemetria")
-    abas = st.tabs(["📊 Combinado", "CH₄", "CO₂", "Fumaça", "Temperatura", "🧪 Outros gases"])
+    abas = st.tabs(["📊 Combinado", "CH₄", "CO₂", "Fumaça", "Temperatura"])
 
     with abas[0]:
         st.plotly_chart(
@@ -397,44 +432,23 @@ def painel():
                 key=f"graf_{campo}",
             )
 
-    with abas[5]:
-        col_mq135, col_mq4 = st.columns(2)
-        with col_mq135.container(border=True):
-            st.markdown("**MQ-135 — Qualidade do Ar**")
-            g1 = st.columns(3)
-            g1[0].metric("CO", formatar_valor(ultima.co_mq135))
-            g1[1].metric("Álcool", formatar_valor(ultima.alcohol))
-            g1[2].metric("Amônia (NH₄)", formatar_valor(ultima.nh4))
-            g2 = st.columns(3)
-            g2[0].metric("Tolueno", formatar_valor(ultima.toluene))
-            g2[1].metric("Acetona", formatar_valor(ultima.acetone))
-            g2[2].metric("Tensão ADC", formatar_valor(ultima.voltage_mq135, sufixo="V", casas=2))
-
-        with col_mq4.container(border=True):
-            st.markdown("**MQ-4 — Gases Combustíveis**")
-            g3 = st.columns(2)
-            g3[0].metric("GLP", formatar_valor(ultima.lpg))
-            g3[1].metric("Propano", formatar_valor(ultima.propane))
-            g4 = st.columns(2)
-            g4[0].metric("Hidrogênio (H₂)", formatar_valor(ultima.h2))
-            g4[1].metric("Tensão ADC", formatar_valor(ultima.voltage_mq4, sufixo="V", casas=2))
-
-        selecionados = st.multiselect(
-            "Gases para plotar no histórico",
-            options=list(GASES_SECUNDARIOS.keys()),
-            default=["co_mq135", "lpg", "propane", "h2"],
-            format_func=lambda k: GASES_SECUNDARIOS[k][0],
-            key="gases_secundarios_plot",
+    st.subheader("Histórico — Outros gases")
+    selecionados = st.multiselect(
+        "Gases para plotar",
+        options=list(GASES_SECUNDARIOS.keys()),
+        default=["co_mq135", "lpg", "propane", "h2"],
+        format_func=lambda k: GASES_SECUNDARIOS[k][0],
+        key="gases_secundarios_plot",
+    )
+    if selecionados:
+        st.plotly_chart(
+            grafico_combinado(df, [(k, GASES_SECUNDARIOS[k][0]) for k in selecionados]),
+            width="stretch",
+            config=PLOTLY_CONFIG,
+            key="graf_secundarios",
         )
-        if selecionados:
-            st.plotly_chart(
-                grafico_combinado(df, [(k, GASES_SECUNDARIOS[k][0]) for k in selecionados]),
-                width="stretch",
-                config=PLOTLY_CONFIG,
-                key="graf_secundarios",
-            )
-        else:
-            st.caption("Selecione ao menos um gás acima para visualizar o gráfico.")
+    else:
+        st.caption("Selecione ao menos um gás acima para visualizar o gráfico.")
 
     # Alertas
     st.subheader("Últimos alertas")
