@@ -2,6 +2,8 @@
 #include "config.h"
 
 static bool alarmMuted = false;
+static bool timedMuteActive = false;
+static unsigned long muteUntil = 0;
 static bool alarmActive = false;
 static bool buzzerOn = false;
 static bool fanOn = false;
@@ -44,11 +46,20 @@ void controlFan(bool turnOn) {
 
 void setAlarmMuted(bool muted) {
   alarmMuted = muted;
+  timedMuteActive = false;
 
   if (muted) {
     noTone(PIN_BUZZER);
     buzzerOn = false;
   }
+}
+
+void muteAlarmTemporarily(unsigned long durationMs) {
+  alarmMuted = true;
+  timedMuteActive = true;
+  muteUntil = millis() + durationMs;
+  noTone(PIN_BUZZER);
+  buzzerOn = false;
 }
 
 bool alarmIsMuted() {
@@ -66,6 +77,13 @@ void stopAlarm() {
 }
 
 void maintainAlarm() {
+  unsigned long now = millis();
+
+  if (alarmMuted && timedMuteActive && static_cast<long>(now - muteUntil) >= 0) {
+    alarmMuted = false;
+    timedMuteActive = false;
+  }
+
   if (!alarmActive || alarmMuted) {
     if (buzzerOn) {
       noTone(PIN_BUZZER);
@@ -74,7 +92,6 @@ void maintainAlarm() {
     return;
   }
 
-  unsigned long now = millis();
   if (now - lastBuzzerChange >= (buzzerOn ? 250 : 500)) {
     lastBuzzerChange = now;
 

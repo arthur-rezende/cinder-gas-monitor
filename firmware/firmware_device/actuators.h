@@ -6,6 +6,7 @@ void turnOffLights();
 void turnOnLight(int lightPin);
 void controlFan(bool turnOn);
 void setAlarmMuted(bool muted);
+void muteAlarmTemporarily(unsigned long durationMs);
 bool alarmIsMuted();
 bool fanIsOn();
 void maintainAlarm();

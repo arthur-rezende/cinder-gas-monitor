@@ -23,14 +23,13 @@ static bool panicReading = false;
 static bool panicPressed = false;
 static bool muteReading = false;
 static bool mutePressed = false;
-static bool physicalPanicMode = false;
-static unsigned long muteUntil = 0;
 static const unsigned long PORTAL_COMBO_HOLD_MS = 2000;
 static bool comboPressedActive = false;
 static bool comboTriggered = false;
 static unsigned long comboStartedAt = 0;
 
 static RiskLevel currentRisk = RISK_NORMAL;
+static int consecutiveDangerCount = 0;
 static EnvironmentReadings latestReadings;
 static RiskLevel lastPublishedRisk = RISK_NORMAL;
 
@@ -62,9 +61,11 @@ static void updateButtonStates() {
     panicPressed = panicReading;
 
     if (!panicPressed && !comboPressedActive) {
-      physicalPanicMode = !physicalPanicMode;
+      bool nextPanic = !panicModeActive();
+      setPanicMode(nextPanic);
 
-      if (physicalPanicMode) {
+      if (nextPanic) {
+        turnOnLight(PIN_RED);
         startAlarm();
         controlFan(true);
         publishAlert("PANICO_ACIONADO");
@@ -75,6 +76,7 @@ static void updateButtonStates() {
       }
 
       publishButtons(true, mutePressed);
+      publishActuatorStates(nextPanic ? "PERIGO" : riskName(currentRisk));
     }
   }
 
@@ -84,10 +86,10 @@ static void updateButtonStates() {
     mutePressed = muteReading;
 
     if (!mutePressed && !comboPressedActive) {
-      setAlarmMuted(true);
-      muteUntil = now + ALARM_MUTE_MS;
+      muteAlarmTemporarily(ALARM_MUTE_MS);
       publishAlert("ALARM_MUTED");
       publishButtons(panicPressed, true);
+      publishActuatorStates(panicModeActive() ? "PERIGO" : riskName(currentRisk));
     }
   }
 
@@ -105,24 +107,20 @@ static void updateButtonStates() {
     comboPressedActive = false;
     comboTriggered = false;
   }
-
-  if (alarmIsMuted() && now >= muteUntil) {
-    setAlarmMuted(false);
-  }
 }
 
 static RiskLevel calculateRisk(const EnvironmentReadings& readings) {
   if ((readings.temperature_valid && readings.temperature >= TEMP_DANGER) ||
       readings.co2 >= CO2_DANGER ||
       readings.ch4 >= CH4_DANGER ||
-      readings.smoke >= SMOKE_DANGER) {
+      (USE_SMOKE_FOR_RISK && readings.smoke >= SMOKE_DANGER)) {
     return RISK_DANGER;
   }
 
   if ((readings.temperature_valid && readings.temperature >= TEMP_WARNING) ||
       readings.co2 >= CO2_WARNING ||
       readings.ch4 >= CH4_WARNING ||
-      readings.smoke >= SMOKE_WARNING) {
+      (USE_SMOKE_FOR_RISK && readings.smoke >= SMOKE_WARNING)) {
     return RISK_ATTENTION;
   }
 
@@ -130,7 +128,7 @@ static RiskLevel calculateRisk(const EnvironmentReadings& readings) {
 }
 
 static void updateRiskOutputs(RiskLevel risk) {
-  if (physicalPanicMode || panicModeActive()) {
+  if (panicModeActive()) {
     turnOnLight(PIN_RED);
     startAlarm();
     controlFan(true);
@@ -162,7 +160,12 @@ void setup() {
   Serial.begin(115200);
 
   initializeActuators();
-  initializeSensors();
+
+  bool forceCalibration = button2Pressed();
+  if (forceCalibration) {
+    turnOnLight(PIN_BLUE);
+  }
+  initializeSensors(forceCalibration);
 
   latestReadings = readAllSensors(false);
 
@@ -196,7 +199,17 @@ void loop() {
     lastSensorRead = now;
 
     latestReadings = readAllSensors(false);
-    RiskLevel nextRisk = calculateRisk(latestReadings);
+    RiskLevel rawRisk = calculateRisk(latestReadings);
+    RiskLevel nextRisk = rawRisk;
+
+    if (rawRisk == RISK_DANGER) {
+      consecutiveDangerCount++;
+      if (consecutiveDangerCount < RISK_CONFIRMATION_COUNT && currentRisk != RISK_DANGER) {
+        nextRisk = RISK_ATTENTION;
+      }
+    } else {
+      consecutiveDangerCount = 0;
+    }
 
     if (nextRisk != currentRisk) {
       if (nextRisk == RISK_DANGER) {
@@ -217,13 +230,13 @@ void loop() {
   if (mqttConnected() && now - lastActuatorPublish >= MQTT_ACTUATOR_INTERVAL_MS) {
     lastActuatorPublish = now;
 
-    if (physicalPanicMode || panicModeActive()) {
+    if (panicModeActive()) {
       publishActuatorStates("PERIGO");
     } else {
       publishActuatorStates(riskName(currentRisk));
     }
 
-    lastPublishedRisk = physicalPanicMode ? RISK_DANGER : currentRisk;
+    lastPublishedRisk = panicModeActive() ? RISK_DANGER : currentRisk;
   }
 
   if (now - lastButtonPublish >= 30000) {

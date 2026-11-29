@@ -7,6 +7,7 @@ Firmware do dispositivo **Cinder Gas Monitor** para ESP32, responsável por leit
 ## Sumário
 - [Arquitetura do Código](#arquitetura-do-código)
 - [Pinagem de Hardware](#pinagem-de-hardware)
+- [Calibração dos Sensores MQ (Primeiro Uso)](#calibração-dos-sensores-mq-primeiro-uso)
 - [Configuração Wi-Fi e Broker MQTT](#configuração-wi-fi-e-broker-mqtt)
 - [Lógica de Risco e Limiares](#lógica-de-risco-e-limiares)
 - [Guia de Integração MQTT (para a Aplicação)](#guia-de-integração-mqtt-para-a-aplicação)
@@ -50,9 +51,27 @@ Definida em `config.h`:
 | `PIN_MQ135` | `35` | Sensor MQ-135 (qualidade do ar / CO₂ / etc.) |
 
 ### Atalho dos Botões Físicos
-- **Botão 1 (`GPIO 16`) sozinho:** ativa/desativa o modo de pânico físico (liga LED vermelho, buzzer e ventilador).
+- **Botão 1 (`GPIO 16`) sozinho:** ativa/desativa o modo de pânico (liga/desliga LED vermelho, buzzer e ventilador, sincronizado com o MQTT).
 - **Botão 2 (`GPIO 17`) sozinho:** silencia o buzzer por `60.000 ms` (`ALARM_MUTE_MS`).
+- **Botão 2 (`GPIO 17`) segurado durante o boot (ao apertar `EN`):** acende o LED azul, força uma nova calibração de `R0` dos sensores MQ em ar limpo e salva na memória flash.
 - **Botão 1 + Botão 2 juntos por `2 segundos`:** acende o LED azul, apaga as credenciais Wi-Fi salvas e abre o portal de configuração `Cinder-Gas-Monitor`.
+
+---
+
+## Calibração dos Sensores MQ (Primeiro Uso)
+
+Os valores de referência em ar limpo (`r0_mq135` e `r0_mq4`) são salvos na memória flash (`Preferences`, namespace `"cinder"`). Assim, depois de calibrado, o dispositivo pode ser desligado, movido para outro ambiente ou reiniciado (`EN`) sem perder a referência de ar limpo.
+
+### Passo a passo (primeiro uso ou recalibração)
+1. Coloque o dispositivo em um ambiente de **ar limpo** (ex.: quarto fechado, longe de fumaça, álcool, desodorante ou produtos de limpeza).
+2. Ligue a alimentação dos sensores MQ e aguarde **1 a 2 minutos** para os aquecedores internos estabilizarem.
+3. Ligue a ESP32:
+   - **Primeiro uso (sem `R0` salvo na flash):** a calibração acontece automaticamente no `setup()` e salva os valores na flash.
+   - **Recalibração manual pelo hardware:** segure o **Botão 2 (Silenciar)** e dê um toque em **`EN`**, soltando o Botão 2 assim que o **LED azul** acender.
+   - **Recalibração remota via MQTT:** com os sensores aquecidos em ar limpo, publique `CALIBRAR` no tópico `cinder/esp32/commands/calibrate`.
+4. Aguarde ~2 segundos até o LED voltar para **verde (`NORMAL`)**.
+
+> **Nota sobre o botão `EN`:** apertar apenas `EN` reinicia a ESP32 mantendo Wi-Fi, MQTT e `R0` salvos na flash (não recalibra nem apaga configurações).
 
 ---
 
@@ -69,19 +88,24 @@ O firmware usa `WiFiManager` em **modo não-bloqueante** (`setConfigPortalBlocki
 - **Parâmetros salvos no `Preferences` (namespace `"cinder"`):**
   - `mqtt_host` (padrão: `"192.168.1.10"`, máximo 64 caracteres)
   - `mqtt_port` (padrão: `1883`)
+  - `r0_mq135` / `r0_mq4` (calibração de ar limpo dos sensores MQ)
 
 ---
 
 ## Lógica de Risco e Limiares
 
-A cada `5.000 ms` (`SENSOR_INTERVAL_MS`), `calculateRisk()` avalia os limiares definidos em `config.h`:
+A cada `5.000 ms` (`SENSOR_INTERVAL_MS`), as leituras dos sensores MQ passam por **média aparada** (`15` amostras por ciclo, descartando extremos) e sanitização (`0` a `10000 ppm`). Em seguida, `calculateRisk()` avalia os limiares definidos em `config.h`:
 
 | Variável | Atenção (`ATENCAO`) | Perigo (`PERIGO`) |
 | :--- | :---: | :---: |
-| Temperatura (`DS18B20`, se válida) | `>= 30.0 °C` | `>= 40.0 °C` |
+| Temperatura (`DS18B20`, se válida) | `>= 35.0 °C` | `>= 45.0 °C` |
 | CO₂ (`MQ-135`, base + `400.0`) | `>= 800.0 ppm` | `>= 1500.0 ppm` |
 | CH₄ (`MQ-4`) | `>= 200.0 ppm` | `>= 800.0 ppm` |
-| Fumaça (`MQ-4`) | `>= 100.0 ppm` | `>= 500.0 ppm` |
+| Fumaça (`MQ-4`)* | `>= 100.0 ppm` | `>= 500.0 ppm` |
+
+*\*Por padrão `USE_SMOKE_FOR_RISK = false` em `config.h`: a estimativa de fumaça do MQ-4 continua sendo publicada na telemetria, mas não entra no gatilho de risco para evitar falsos positivos da curva do sensor.*
+
+- Para evitar disparos por ruído isolado, subir para **`PERIGO`** exige **`2` leituras consecutivas** (`RISK_CONFIRMATION_COUNT = 2`); na 1ª leitura o sistema entra em `ATENCAO`.
 
 - **`NORMAL` (`RISK_NORMAL`):** LED verde aceso, alarme desligado, ventilador desligado (se em modo `AUTO`).
 - **`ATENCAO` (`RISK_ATTENTION`):** LED azul aceso, alarme desligado, ventilador desligado (se em modo `AUTO`).
@@ -245,15 +269,16 @@ Os payloads devem ser enviados como **texto puro** (*string simples*, sem JSON),
 | `cinder/esp32/commands/fan` | `DESLIGAR` | Coloca ventilador em `MANUAL` e desliga *(em `PERIGO`/pânico, religa no ciclo seguinte de 5s)* |
 | `cinder/esp32/commands/fan` | `AUTO` | Retorna o ventilador para controle automático |
 | `cinder/esp32/commands/panic` | `ATIVAR` | Ativa `panicMode`, força ventilador ligado, dispara alarme e publica alerta `PANICO_ACIONADO` |
-| `cinder/esp32/commands/panic` | `DESATIVAR` | Desativa `panicMode`, volta ventilador para `AUTO` e para o alarme |
+| `cinder/esp32/commands/panic` | `DESATIVAR` | Desativa `panicMode`, desliga ventilador, volta para `AUTO`, para o alarme e publica `RISCO_NORMALIZADO` |
+| `cinder/esp32/commands/calibrate` | `CALIBRAR` | Recalibra `R0` dos sensores MQ-135 e MQ-4 em ar limpo e salva na memória flash |
 
 ---
 
 ### Observações Importantes para o Backend / Frontend
 
 1. **Payloads parciais em `cinder/esp32/actuators`:** o mesmo tópico recebe `{"connection":"ONLINE"}`, `{"connection":"OFFLINE"}`, `{"updated":true}` e o JSON completo a cada 5s. Na aplicação, faça **merge** dos campos recebidos em vez de sobrescrever todo o objeto de estado (ou verifique se `"risk"` existe antes de atualizar os indicadores).
-2. **Campo `buzzer`:** no firmware atual, `"buzzer"` indica se o som está habilitado (`!alarmMuted`), então ele aparece `"ON"` mesmo em `NORMAL` e `ATENCAO` (quando o buzzer está fisicamente silencioso). Para saber se o alarme está efetivamente soando no ambiente, verifique `risk === "PERIGO" && buzzer === "ON"`.
-3. **Campo `panic` vs `risk`:** se o usuário apertar o botão físico de pânico na caixa, `risk` muda para `"PERIGO"` (e `alerts` emite `PANICO_ACIONADO`), mas o campo booleano `"panic"` no payload de `actuators` só fica `true` quando o pânico foi acionado via MQTT.
+2. **Campo `buzzer`:** no firmware atual, `"buzzer"` indica se o som está habilitado (`!alarmIsMuted()`), então ele aparece `"ON"` mesmo em `NORMAL` e `ATENCAO` (quando o buzzer está fisicamente silencioso). Para saber se o alarme está efetivamente soando no ambiente, verifique `risk === "PERIGO" && buzzer === "ON"`.
+3. **Campo `panic` sincronizado:** o botão físico de pânico e os comandos MQTT `ATIVAR`/`DESATIVAR` compartilham o mesmo estado `"panic"` publicado em `actuators`.
 
 ---
 

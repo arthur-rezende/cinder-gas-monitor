@@ -1,4 +1,5 @@
 #include "mqtt.h"
+#include "config.h"
 #include "device_network.h"
 #include "actuators.h"
 #include <WiFi.h>
@@ -7,7 +8,6 @@
 static WiFiClient wifiClient;
 static PubSubClient mqtt(wifiClient);
 
-static bool alarmMuted = false;
 static bool fanManualMode = false;
 static bool panicMode = false;
 static bool fanState = false;
@@ -34,10 +34,8 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
   if (topicText == "cinder/esp32/commands/mute") {
     if (command == "SILENCIAR") {
-      alarmMuted = true;
       setAlarmMuted(true);
     } else if (command == "REATIVAR") {
-      alarmMuted = false;
       setAlarmMuted(false);
     }
   } else if (topicText == "cinder/esp32/commands/fan") {
@@ -57,13 +55,21 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
       panicMode = true;
       fanManualMode = true;
       fanState = true;
+      turnOnLight(PIN_RED);
       controlFan(true);
       startAlarm();
       publishAlert("PANICO_ACIONADO");
     } else if (command == "DESATIVAR") {
       panicMode = false;
       fanManualMode = false;
+      fanState = false;
       stopAlarm();
+      controlFan(false);
+      publishAlert("RISCO_NORMALIZADO");
+    }
+  } else if (topicText == "cinder/esp32/commands/calibrate") {
+    if (command == "CALIBRAR") {
+      calibrateMQSensors();
     }
   }
 
@@ -121,6 +127,14 @@ bool mqttConnected() {
 
 bool panicModeActive() {
   return panicMode;
+}
+
+void setPanicMode(bool active) {
+  panicMode = active;
+  if (!active) {
+    fanManualMode = false;
+    fanState = false;
+  }
 }
 
 bool fanManualModeActive() {
@@ -181,7 +195,7 @@ void publishActuatorStates(const char* risk) {
     strcmp(risk, "NORMAL") == 0 ? "ON" : "OFF",
     strcmp(risk, "ATENCAO") == 0 ? "ON" : "OFF",
     strcmp(risk, "PERIGO") == 0 ? "ON" : "OFF",
-    alarmMuted ? "OFF" : "ON",
+    alarmIsMuted() ? "OFF" : "ON",
     fanIsOn() ? "ON" : "OFF",
     fanManualMode ? "MANUAL" : "AUTO",
     panicMode ? "true" : "false"

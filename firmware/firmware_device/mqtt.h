@@ -11,4 +11,5 @@ void publishButtons(bool panicPressed, bool mutePressed);
 void publishActuatorStates(const char* risk);
 void publishAlert(const char* alertType);
 bool panicModeActive();
+void setPanicMode(bool active);
 bool fanManualModeActive();

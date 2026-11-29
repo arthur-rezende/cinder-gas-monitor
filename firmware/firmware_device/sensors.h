@@ -24,7 +24,7 @@ struct EnvironmentReadings {
   float smoke;
 };
 
-void initializeSensors();
+void initializeSensors(bool forceCalibration = false);
 void calibrateMQSensors();
 int countTemperatureDevices();
 float readTemperature(bool printSerial = false);
