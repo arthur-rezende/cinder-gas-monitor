@@ -31,6 +31,9 @@ static unsigned long comboStartedAt = 0;
 static RiskLevel currentRisk = RISK_NORMAL;
 static int consecutiveDangerCount = 0;
 static EnvironmentReadings latestReadings;
+static EnvironmentReadings previousReadings;
+static bool hasPreviousReadings = false;
+static unsigned long lastReadingsAt = 0;
 static RiskLevel lastPublishedRisk = RISK_NORMAL;
 
 static const char* riskName(RiskLevel risk) {
@@ -109,17 +112,38 @@ static void updateButtonStates() {
   }
 }
 
-static RiskLevel calculateRisk(const EnvironmentReadings& readings) {
+static RiskLevel calculateRisk(
+  const EnvironmentReadings& readings,
+  const EnvironmentReadings& previous,
+  bool hasPrevious,
+  float dtSeconds
+) {
+  float ch4Rate = 0.0f;
+  float co2Rate = 0.0f;
+
+  if (hasPrevious && dtSeconds > 0.5f) {
+    ch4Rate = (readings.ch4 - previous.ch4) / dtSeconds;
+    co2Rate = (readings.co2 - previous.co2) / dtSeconds;
+  }
+
+  bool rapidCh4Danger = (readings.ch4 >= CH4_RATE_MIN_PPM && ch4Rate >= CH4_RATE_DANGER);
+  bool rapidCo2Danger = (readings.co2 >= CO2_RATE_MIN_PPM && co2Rate >= CO2_RATE_DANGER);
   if ((readings.temperature_valid && readings.temperature >= TEMP_DANGER) ||
       readings.co2 >= CO2_DANGER ||
       readings.ch4 >= CH4_DANGER ||
+      rapidCh4Danger ||
+      rapidCo2Danger ||
       (USE_SMOKE_FOR_RISK && readings.smoke >= SMOKE_DANGER)) {
     return RISK_DANGER;
   }
 
+  bool rapidCh4Warning = (readings.ch4 >= CH4_RATE_MIN_PPM && ch4Rate >= CH4_RATE_WARNING);
+  bool rapidCo2Warning = (readings.co2 >= CO2_RATE_MIN_PPM && co2Rate >= CO2_RATE_WARNING);
   if ((readings.temperature_valid && readings.temperature >= TEMP_WARNING) ||
       readings.co2 >= CO2_WARNING ||
       readings.ch4 >= CH4_WARNING ||
+      rapidCh4Warning ||
+      rapidCo2Warning ||
       (USE_SMOKE_FOR_RISK && readings.smoke >= SMOKE_WARNING)) {
     return RISK_ATTENTION;
   }
@@ -168,6 +192,9 @@ void setup() {
   initializeSensors(forceCalibration);
 
   latestReadings = readAllSensors(false);
+  previousReadings = latestReadings;
+  hasPreviousReadings = true;
+  lastReadingsAt = millis();
 
   if (initializeNetwork()) {
     initializeMQTT();
@@ -198,8 +225,12 @@ void loop() {
   if (now - lastSensorRead >= SENSOR_INTERVAL_MS) {
     lastSensorRead = now;
 
+    float dtSeconds = hasPreviousReadings ? (now - lastReadingsAt) / 1000.0f : 0.0f;
     latestReadings = readAllSensors(false);
-    RiskLevel rawRisk = calculateRisk(latestReadings);
+    RiskLevel rawRisk = calculateRisk(latestReadings, previousReadings, hasPreviousReadings, dtSeconds);
+    previousReadings = latestReadings;
+    hasPreviousReadings = true;
+    lastReadingsAt = now;
     RiskLevel nextRisk = rawRisk;
 
     if (rawRisk == RISK_DANGER) {

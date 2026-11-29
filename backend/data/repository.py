@@ -7,7 +7,7 @@ import threading
 from collections import deque
 from datetime import datetime
 
-from backend.models import EstadoAtuadores, Evento, Leitura
+from backend.models import EstadoAtuadores, EstadoBotoes, Evento, Leitura
 
 
 class MemoryRepository:
@@ -17,6 +17,7 @@ class MemoryRepository:
         self._leituras: dict[str, deque[Leitura]] = {}
         self._eventos: deque[Evento] = deque(maxlen=max_alertas)
         self._estados: dict[str, dict] = {}
+        self._botoes: dict[str, dict] = {}
 
     # ---- escrita (handlers) ----
     def salvar_leitura(self, leitura: Leitura) -> None:
@@ -32,6 +33,11 @@ class MemoryRepository:
     def salvar_evento(self, evento: Evento) -> None:
         with self._lock:
             self._eventos.append(evento)
+
+    def salvar_botoes(self, device_id: str, botoes: EstadoBotoes) -> None:
+        with self._lock:
+            atual = self._botoes.setdefault(device_id, {})
+            atual.update(botoes.model_dump(exclude_none=True))
 
     # ---- leitura (dashboard) ----
     def ultimas_leituras(self, device_id: str) -> list[Leitura]:
@@ -51,3 +57,7 @@ class MemoryRepository:
         with self._lock:
             eventos = [e for e in self._eventos if e.device_id == device_id]
         return list(reversed(eventos[-limite:]))   # mais recente primeiro
+
+    def botoes_atuais(self, device_id: str) -> dict:
+        with self._lock:
+            return dict(self._botoes.get(device_id, {}))

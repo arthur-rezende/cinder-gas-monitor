@@ -53,3 +53,12 @@ class Evento(BaseModel):
     device_id: str
     tipo: str   # GAS_CRITICO, GAS_ELEVADO, RISCO_NORMALIZADO, PANICO_ACIONADO, ALARM_MUTED
     recebido_em: datetime = Field(default_factory=datetime.now)
+
+
+class EstadoBotoes(BaseModel):
+    """cinder/<device>/buttons: estado dos botões físicos."""
+    model_config = ConfigDict(extra="ignore")
+
+    panic: str | None = None   # PRESSED | RELEASED
+    mute: str | None = None    # PRESSED | RELEASED
+    atualizado_em: datetime = Field(default_factory=datetime.now)

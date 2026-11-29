@@ -1,7 +1,7 @@
 # um handler por tipo de tópico: dict cru -> modelo -> repositório
 import logging
 
-from backend.models import EstadoAtuadores, Evento, Leitura
+from backend.models import EstadoAtuadores, EstadoBotoes, Evento, Leitura
 
 log = logging.getLogger(__name__)
 
@@ -21,5 +21,15 @@ def make_handlers(repo) -> dict:
         repo.salvar_evento(evento)
         log.warning("[%s] ALERTA: %s", device_id, evento.tipo)
 
+    def on_buttons(device_id: str, payload: dict) -> None:
+        botoes = EstadoBotoes(**payload)
+        repo.salvar_botoes(device_id, botoes)
+        log.info("[%s] Botões: panic=%s mute=%s", device_id, botoes.panic, botoes.mute)
+
     # a chave é o último nível do tópico: cinder/+/<chave>
-    return {"telemetry": on_telemetry, "actuators": on_actuators, "alerts": on_alerts}
+    return {
+        "telemetry": on_telemetry,
+        "actuators": on_actuators,
+        "alerts": on_alerts,
+        "buttons": on_buttons,
+    }

@@ -13,8 +13,32 @@ static bool panicMode = false;
 static bool fanState = false;
 static unsigned long lastMQTTAttempt = 0;
 static String configuredMQTTHost;
+static String configuredMQTTUser;
+static String configuredMQTTPass;
+static String configuredDeviceId;
+static String clientId;
+static String topicTelemetry;
+static String topicActuators;
+static String topicAlerts;
+static String topicButtons;
+static String topicCommandsPrefix;
+static String topicCommandsSub;
 
-static const char* STATE_TOPIC = "cinder/esp32/actuators";
+static void refreshTopics() {
+  configuredDeviceId = getDeviceId();
+  String base = "cinder/" + configuredDeviceId;
+  topicTelemetry = base + "/telemetry";
+  topicActuators = base + "/actuators";
+  topicAlerts = base + "/alerts";
+  topicButtons = base + "/buttons";
+  topicCommandsPrefix = base + "/commands/";
+  topicCommandsSub = base + "/commands/#";
+
+  uint64_t mac = ESP.getEfuseMac();
+  char suffix[6];
+  snprintf(suffix, sizeof(suffix), "%04X", static_cast<uint16_t>(mac & 0xFFFF));
+  clientId = "cinder-" + configuredDeviceId + "-" + String(suffix);
+}
 
 static String readPayload(byte* payload, unsigned int length) {
   String value;
@@ -32,13 +56,13 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
   String topicText(topic);
   String command = readPayload(payload, length);
 
-  if (topicText == "cinder/esp32/commands/mute") {
+  if (topicText == topicCommandsPrefix + "mute") {
     if (command == "SILENCIAR") {
       setAlarmMuted(true);
     } else if (command == "REATIVAR") {
       setAlarmMuted(false);
     }
-  } else if (topicText == "cinder/esp32/commands/fan") {
+  } else if (topicText == topicCommandsPrefix + "fan") {
     if (command == "LIGAR") {
       fanManualMode = true;
       fanState = true;
@@ -50,7 +74,7 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
     } else if (command == "AUTO") {
       fanManualMode = false;
     }
-  } else if (topicText == "cinder/esp32/commands/panic") {
+  } else if (topicText == topicCommandsPrefix + "panic") {
     if (command == "ATIVAR") {
       panicMode = true;
       fanManualMode = true;
@@ -67,13 +91,13 @@ static void mqttCallback(char* topic, byte* payload, unsigned int length) {
       controlFan(false);
       publishAlert("RISCO_NORMALIZADO");
     }
-  } else if (topicText == "cinder/esp32/commands/calibrate") {
+  } else if (topicText == topicCommandsPrefix + "calibrate") {
     if (command == "CALIBRAR") {
       calibrateMQSensors();
     }
   }
 
-  mqtt.publish(STATE_TOPIC, "{\"updated\":true}", true);
+  mqtt.publish(topicActuators.c_str(), "{\"updated\":true}", true);
 }
 
 static bool connectMQTT() {
@@ -81,25 +105,42 @@ static bool connectMQTT() {
     return false;
   }
 
+  refreshTopics();
   configuredMQTTHost = getMQTTHost();
+  configuredMQTTUser = getMQTTUser();
+  configuredMQTTPass = getMQTTPassword();
+
   mqtt.setServer(configuredMQTTHost.c_str(), getMQTTPort());
   mqtt.setCallback(mqttCallback);
   mqtt.setBufferSize(512);
 
-  bool connected = mqtt.connect(
-    "cinder-esp32",
-    STATE_TOPIC,
-    1,
-    true,
-    "{\"connection\":\"OFFLINE\"}"
-  );
+  bool connected = false;
+  if (configuredMQTTUser.length() > 0) {
+    connected = mqtt.connect(
+      clientId.c_str(),
+      configuredMQTTUser.c_str(),
+      configuredMQTTPass.c_str(),
+      topicActuators.c_str(),
+      1,
+      true,
+      "{\"connection\":\"OFFLINE\"}"
+    );
+  } else {
+    connected = mqtt.connect(
+      clientId.c_str(),
+      topicActuators.c_str(),
+      1,
+      true,
+      "{\"connection\":\"OFFLINE\"}"
+    );
+  }
 
   if (!connected) {
     return false;
   }
 
-  mqtt.subscribe("cinder/esp32/commands/#", 1);
-  mqtt.publish(STATE_TOPIC, "{\"connection\":\"ONLINE\"}", true);
+  mqtt.subscribe(topicCommandsSub.c_str(), 1);
+  mqtt.publish(topicActuators.c_str(), "{\"connection\":\"ONLINE\"}", true);
   return true;
 }
 
@@ -162,7 +203,7 @@ void publishTelemetry(const EnvironmentReadings& readings) {
     readings.h2, readings.smoke
   );
 
-  mqtt.publish("cinder/esp32/telemetry", payload, false);
+  mqtt.publish(topicTelemetry.c_str(), payload, false);
 }
 
 void publishButtons(bool panicPressed, bool mutePressed) {
@@ -177,7 +218,7 @@ void publishButtons(bool panicPressed, bool mutePressed) {
     mutePressed ? "PRESSED" : "RELEASED"
   );
 
-  mqtt.publish("cinder/esp32/buttons", payload, false);
+  mqtt.publish(topicButtons.c_str(), payload, false);
 }
 
 void publishActuatorStates(const char* risk) {
@@ -201,7 +242,7 @@ void publishActuatorStates(const char* risk) {
     panicMode ? "true" : "false"
   );
 
-  mqtt.publish(STATE_TOPIC, payload, true);
+  mqtt.publish(topicActuators.c_str(), payload, true);
 }
 
 void publishAlert(const char* alertType) {
@@ -211,5 +252,5 @@ void publishAlert(const char* alertType) {
 
   char payload[128];
   snprintf(payload, sizeof(payload), "{\"type\":\"%s\"}", alertType);
-  mqtt.publish("cinder/esp32/alerts", payload, false);
+  mqtt.publish(topicAlerts.c_str(), payload, false);
 }

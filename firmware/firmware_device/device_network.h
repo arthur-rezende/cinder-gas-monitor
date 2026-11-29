@@ -9,3 +9,6 @@ void resetAndStartNetworkConfigurationPortal();
 
 String getMQTTHost();
 uint16_t getMQTTPort();
+String getMQTTUser();
+String getMQTTPassword();
+String getDeviceId();

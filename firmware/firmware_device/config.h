@@ -42,6 +42,16 @@ const float SMOKE_DANGER = 500.0;
 // Mantenha false para usar apenas CH4, CO2 e Temperatura no cálculo de risco.
 const bool USE_SMOKE_FOR_RISK = false;
 
+// ======== Taxa de Variação (ppm/s) =========
+// Detecta subida rápida de gás antes mesmo de atingir o teto fixo.
+const float CH4_RATE_WARNING = 15.0;   // +15 ppm/s (~+75 ppm em 5s)
+const float CH4_RATE_DANGER  = 40.0;   // +40 ppm/s (~+200 ppm em 5s)
+const float CH4_RATE_MIN_PPM = 50.0;   // Piso mínimo para ignorar ruído em ar limpo
+
+const float CO2_RATE_WARNING = 40.0;   // +40 ppm/s (~+200 ppm em 5s)
+const float CO2_RATE_DANGER  = 100.0;  // +100 ppm/s (~+500 ppm em 5s)
+const float CO2_RATE_MIN_PPM = 550.0;  // Piso mínimo acima do baseline (400 ppm)
+
 // ======== Estabilidade de Leitura e Risco =========
 const int MQ_READ_SAMPLES = 15;              // Amostras por leitura (média aparada)
 const unsigned long MQ_SAMPLE_DELAY_MS = 2;  // Intervalo entre amostras ADC (ms)

@@ -86,8 +86,10 @@ O firmware usa `WiFiManager` em **modo não-bloqueante** (`setConfigPortalBlocki
   - **Timeout de tentativa de conexão no boot:** `10 s`
   - **Timeout do portal sem clientes conectados:** `180 s`
 - **Parâmetros salvos no `Preferences` (namespace `"cinder"`):**
-  - `mqtt_host` (padrão: `"192.168.1.10"`, máximo 64 caracteres)
+  - `mqtt_host` (padrão: `"broker.hivemq.com"`, máximo 64 caracteres)
   - `mqtt_port` (padrão: `1883`)
+  - `mqtt_user` / `mqtt_pass` (opcionais, para brokers com autenticação)
+  - `device_id` (padrão: `"esp32"`, máximo 32 caracteres alfanuméricos/`-`/`_`)
   - `r0_mq135` / `r0_mq4` (calibração de ar limpo dos sensores MQ)
 
 ---
@@ -103,7 +105,11 @@ A cada `5.000 ms` (`SENSOR_INTERVAL_MS`), as leituras dos sensores MQ passam por
 | CH₄ (`MQ-4`) | `>= 200.0 ppm` | `>= 800.0 ppm` |
 | Fumaça (`MQ-4`)* | `>= 100.0 ppm` | `>= 500.0 ppm` |
 
-*\*Por padrão `USE_SMOKE_FOR_RISK = false` em `config.h`: a estimativa de fumaça do MQ-4 continua sendo publicada na telemetria, mas não entra no gatilho de risco para evitar falsos positivos da curva do sensor.*
+* *\*Por padrão `USE_SMOKE_FOR_RISK = false` em `config.h`: a estimativa de fumaça do MQ-4 continua sendo publicada na telemetria, mas não entra no gatilho de risco para evitar falsos positivos da curva do sensor.*
+
+- **Detecção por taxa de variação (`ppm/s`):** além dos limiares fixos, `calculateRisk()` avalia a velocidade de aumento entre leituras consecutivas (acima de um piso mínimo para evitar ruído em ar limpo):
+  - **CH₄** (se `>= 50 ppm`): `>= +15 ppm/s` → `ATENCAO` | `>= +40 ppm/s` → `PERIGO`
+  - **CO₂** (se `>= 550 ppm`): `>= +40 ppm/s` → `ATENCAO` | `>= +100 ppm/s` → `PERIGO`
 
 - Para evitar disparos por ruído isolado, subir para **`PERIGO`** exige **`2` leituras consecutivas** (`RISK_CONFIRMATION_COUNT = 2`); na 1ª leitura o sistema entra em `ATENCAO`.
 
@@ -116,16 +122,16 @@ A cada `5.000 ms` (`SENSOR_INTERVAL_MS`), as leituras dos sensores MQ passam por
 ## Guia de Integração MQTT (para a Aplicação)
 
 ### Dados de Conexão
-- **Client ID da ESP32:** `cinder-esp32`
+- **Client ID da ESP32:** `cinder-<device_id>-<XXXX>` (sufixo de 4 dígitos hex do MAC, evitando conflitos em brokers públicos).
+- **Autenticação:** opcional via `mqtt_user` e `mqtt_pass` configuráveis no portal Wi-Fi.
+- **Tópicos base:** `cinder/<device_id>/...` (padrão: `cinder/esp32/...`).
 - **Protocolo:** MQTT sobre TCP puro (sem TLS).
-- **Porta padrão:** `1883` *(ex.: para testes no broker público do HiveMQ, usar host `broker.hivemq.com` e porta `1883`)*.
+- **Porta padrão:** `1883` *(padrão configurado: `broker.hivemq.com`)*.
 - **Tamanho do buffer:** `512` bytes.
 - **Last Will and Testament (LWT):**
-  - **Tópico:** `cinder/esp32/actuators`
+  - **Tópico:** `cinder/<device_id>/actuators`
   - **QoS:** `1` | **Retain:** `true`
   - **Payload se desconectar inesperadamente:** `{"connection":"OFFLINE"}`
-
-> **Atenção em brokers públicos:** como o `clientId` é fixo (`"cinder-esp32"`), apenas uma ESP32 pode estar conectada por vez usando o mesmo broker público.
 
 ---
 

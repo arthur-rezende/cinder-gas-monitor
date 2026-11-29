@@ -46,13 +46,13 @@ class CinderMQTTClient:
         self._handlers[tipo] = handler
 
     def start(self) -> None:
-        # Não bloqueante
+        # Bloqueante (mantém o loop principal ativo)
         log.info("Conectando a %s:%s", self.host, self.port)
         self.client.connect_async(self.host, self.port, keepalive=60)
         self.client.loop_forever(retry_first_connection=True)
 
     def start_background(self) -> None:
-        # bloqueante
+        # Não bloqueante (executa em thread separada)
         log.info("Conectando a %s:%s (em segundo plano)", self.host, self.port)
         self.client.connect_async(self.host, self.port, keepalive=60)
         self.client.loop_start()
@@ -89,13 +89,13 @@ class CinderMQTTClient:
         log.warning("Broker %s:%s indisponível. Tentando de novo...", self.host, self.port)
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties):
-        log.warning("Desconectado (%s). Testando reconectar...", reason_code)
+        log.warning("Desconectado (%s). Tentando reconectar...", reason_code)
 
     def _on_message(self, client, userdata, msg: mqtt.MQTTMessage):
         # Formato: cinder/<device_id>/<tipo>
         parts = msg.topic.split("/")
         if len(parts) != 3:
-            log.warning("Tópico fora ddo padrão: %s", msg.topic)
+            log.warning("Tópico fora do padrão: %s", msg.topic)
             return
         _, device_id, tipo = parts
 

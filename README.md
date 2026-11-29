@@ -90,6 +90,6 @@ python -m backend.ingestor.main
 
 - [ ] **Persistência em SQLite:** implementar `backend/data/db.py` e repositório SQLite para manter histórico após reinícios e desacoplar ingestor e dashboard.
 - [ ] **Testes automatizados (`pytest`):** cobrir modelos Pydantic, handlers MQTT, cliente MQTT e repositório.
-- [ ] **Taxa de variação no firmware:** adicionar detecção por velocidade de aumento da concentração de gás em `calculateRisk()`.
-- [ ] **Segurança MQTT no firmware:** suportar autenticação (`user`/`password`) e `device_id` configurável (evitando conflito em brokers públicos).
-- [ ] **Tópico `buttons` no backend:** registrar handler para `cinder/<device>/buttons` em `backend/ingestor/handlers.py`.
+- [x] **Taxa de variação no firmware:** detecção por velocidade de aumento da concentração de gás (`CH₄` e `CO₂`) em `calculateRisk()`.
+- [x] **Segurança MQTT no firmware:** suporte a autenticação (`user`/`password`), `device_id` configurável e `clientId` único com sufixo do MAC.
+- [x] **Tópico `buttons` no backend:** handler registrado para `cinder/<device>/buttons` em `backend/ingestor/handlers.py`.
