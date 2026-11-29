@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="48"
+   height="48"
+   viewBox="0 0 48 48"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <g
+     id="layer1">
+    <path
+       d="M 38.199219,32.765625 47,32 V 24 A 11.001805,11.001805 0 0 0 35.628906,13.003906 16,16 0 0 1 40.5,24.5 16,16 0 0 1 38.199219,32.765625 Z"
+       style="opacity:1;stroke:#ffffff;paint-order:stroke fill markers"
+       id="path8" />
+    <path
+       d="M 12.421875,34.994141 A 16,16 0 0 1 8.5,24.5 16,16 0 0 1 11.566406,15.082031 L 1,16 v 8 a 11.001805,11.001805 0 0 0 11.421875,10.994141 z"
+       style="opacity:1;stroke:#ffffff;paint-order:stroke fill markers"
+       id="path6" />
+    <path
+       d="M 34.986328,36.583984 A 16,16 0 0 1 24.5,40.5 16,16 0 0 1 15.173828,37.501953 L 16,47 h 8 A 11.001805,11.001805 0 0 0 34.986328,36.583984 Z"
+       style="stroke:#ffffff;paint-order:stroke fill markers"
+       id="path9" />
+    <path
+       d="M 24,1 A 11.001805,11.001805 0 0 0 13.039063,12.955078 l 0.03125,0.34961 A 16,16 0 0 1 24.5,8.5 16,16 0 0 1 32.857422,10.855469 L 32,1 Z"
+       style="stroke:#ffffff;paint-order:stroke fill markers"
+       id="path7" />
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:9.33333px;font-family:'Segoe UI';-inkscape-font-specification:'Segoe UI';writing-mode:lr-tb;direction:ltr;opacity:1;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       x="41.746334"
+       y="27.278521"
+       id="text3"><tspan
+         id="tspan3"
+         x="41.746334"
+         y="27.278521">1</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:9.33333px;font-family:'Segoe UI';-inkscape-font-specification:'Segoe UI';writing-mode:lr-tb;direction:ltr;opacity:1;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       x="21.542383"
+       y="8.0943279"
+       id="text9"><tspan
+         id="tspan9"
+         x="21.542383"
+         y="8.0943279">2</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:9.33333px;font-family:'Segoe UI';-inkscape-font-specification:'Segoe UI';writing-mode:lr-tb;direction:ltr;opacity:1;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       x="2.8680689"
+       y="27.469727"
+       id="text10"><tspan
+         id="tspan10"
+         x="2.8680689"
+         y="27.469727">3</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:9.33333px;font-family:'Segoe UI';-inkscape-font-specification:'Segoe UI';writing-mode:lr-tb;direction:ltr;opacity:1;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       x="-46.227474"
+       y="26.945457"
+       id="text11"
+       transform="rotate(-90)"><tspan
+         id="tspan11"
+         x="-46.227474"
+         y="26.945457">0</tspan></text>
+    <circle
+       style="opacity:1;fill:#000000;fill-opacity:1;stroke:#ffffff;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       id="path11"
+       cx="24.5"
+       cy="24.5"
+       r="12" />
+    <text
+       xml:space="preserve"
+       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:8px;font-family:'Segoe UI';-inkscape-font-specification:'Segoe UI';writing-mode:lr-tb;direction:ltr;opacity:1;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1;stroke-dasharray:none;stroke-opacity:1;paint-order:stroke fill markers"
+       x="14.595284"
+       y="27.469727"
+       id="text12"><tspan
+         id="tspan12"
+         x="14.595284"
+         y="27.469727">AUTO</tspan></text>
+  </g>
+</svg>

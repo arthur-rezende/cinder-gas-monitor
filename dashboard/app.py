@@ -1,13 +1,13 @@
 # Dashboard: streamlit run dashboard/app.py
 
+import base64
+import logging
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 # O streamlit run não põe a raiz do projeto no sys.path; sem isso, "import backend" falha
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import logging
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -22,15 +22,89 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(na
 
 st.set_page_config(
     page_title="Cinder Gas Monitor",
-    page_icon="🔥",
+    page_icon=":material/local_fire_department:",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-# CSS responsivo para telas pequenas (celular / tablet)
+# CSS responsivo e padronização visual dos cards com ícones vetoriais
 st.markdown(
     """
     <style>
+    @keyframes cinder-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    .cinder-status-card {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 0.35rem 0.25rem;
+        min-height: 68px;
+    }
+    .cinder-icon-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 54px;
+        height: 54px;
+        min-width: 54px;
+        border-radius: 12px;
+        background: #161b26;
+        border: 1.5px solid rgba(255, 255, 255, 0.18);
+        padding: 7px;
+        box-sizing: border-box;
+    }
+    .cinder-icon-badge-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+        border-radius: 8px;
+        background: #161b26;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        padding: 4px;
+        box-sizing: border-box;
+    }
+    .cinder-icon-badge img,
+    .cinder-icon-badge svg,
+    .cinder-icon-badge-sm img,
+    .cinder-icon-badge-sm svg {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+    .cinder-icon-spin {
+        animation: cinder-spin 2.2s linear infinite;
+    }
+    .cinder-status-label {
+        font-size: 0.85rem;
+        opacity: 0.72;
+        line-height: 1.2;
+        margin-bottom: 0.15rem;
+    }
+    .cinder-status-value {
+        font-size: 1.45rem;
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+    .cinder-status-sub {
+        font-size: 0.78rem;
+        opacity: 0.65;
+        line-height: 1.2;
+        margin-top: 0.1rem;
+    }
+    .cinder-sidebar-heading {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin: 0.85rem 0 0.45rem 0;
+    }
     @media (max-width: 768px) {
         .block-container {
             padding-top: 1rem !important;
@@ -44,23 +118,28 @@ st.markdown(
         h2, h3 {
             font-size: 1.15rem !important;
         }
-        /* Grade 2 colunas para blocos de métricas no mobile */
         [data-testid="stHorizontalBlock"] {
             flex-wrap: wrap !important;
             gap: 0.5rem !important;
         }
         [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
             flex: 1 1 46% !important;
-            min-width: 140px !important;
+            min-width: 145px !important;
         }
-        /* Métricas compactas sem cortar texto */
         [data-testid="stMetricValue"] {
             font-size: 1.2rem !important;
         }
         [data-testid="stMetricLabel"] {
             font-size: 0.8rem !important;
         }
-        /* Botões confortáveis para toque */
+        .cinder-icon-badge {
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+        }
+        .cinder-status-value {
+            font-size: 1.15rem !important;
+        }
         .stButton > button {
             min-height: 44px !important;
             font-size: 0.95rem !important;
@@ -77,8 +156,48 @@ PLOTLY_CONFIG = {
     "responsive": True,
 }
 
+ICONS_DIR = Path(__file__).resolve().parent / "icons"
 DEVICE = config.DEVICE_ID
-ICONE_RISCO = {"NORMAL": "🟢", "ATENCAO": "🟡", "PERIGO": "🔴"}
+
+# SVGs minimalistas no mesmo traço branco dos ícones customizados (48x48)
+INLINE_SVGS: dict[str, str] = {
+    "risco": (
+        '<svg viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M24 5L40 12V23C40 33.5 33.2 41.2 24 44C14.8 41.2 8 33.5 8 23V12L24 5Z"/>'
+        '<line x1="24" y1="16" x2="24" y2="26"/>'
+        '<circle cx="24" cy="32" r="1.4" fill="#ffffff"/>'
+        "</svg>"
+    ),
+    "buzzer_on": (
+        '<svg viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M10 19H17L27 11V37L17 29H10V19Z"/>'
+        '<path d="M33 17C35.8 19.8 35.8 28.2 33 31"/>'
+        '<path d="M38 12.5C43 17.5 43 30.5 38 35.5"/>'
+        "</svg>"
+    ),
+    "buzzer_off": (
+        '<svg viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M10 19H17L27 11V37L17 29H10V19Z"/>'
+        '<line x1="33" y1="18" x2="43" y2="30"/>'
+        '<line x1="43" y1="18" x2="33" y2="30"/>'
+        "</svg>"
+    ),
+    "panico": (
+        '<svg viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M14 35V24A10 10 0 0 1 34 24V35"/>'
+        '<rect x="10" y="35" width="28" height="6" rx="2"/>'
+        '<line x1="24" y1="6" x2="24" y2="10"/>'
+        '<line x1="10" y1="12" x2="13" y2="15"/>'
+        '<line x1="38" y1="12" x2="35" y2="15"/>'
+        '<line x1="5" y1="24" x2="9" y2="24"/>'
+        '<line x1="39" y1="24" x2="43" y2="24"/>'
+        "</svg>"
+    ),
+}
 
 JANELAS_TEMPO: dict[str, timedelta | None] = {
     "Últimos 5 min": timedelta(minutes=5),
@@ -100,12 +219,72 @@ GASES_SECUNDARIOS: dict[str, tuple[str, str]] = {
 }
 
 DESCRICAO_ALERTAS: dict[str, str] = {
-    "GAS_CRITICO": "🔴 Gás crítico (PERIGO)",
-    "GAS_ELEVADO": "🟡 Gás elevado (ATENÇÃO)",
-    "RISCO_NORMALIZADO": "🟢 Risco normalizado",
-    "PANICO_ACIONADO": "🚨 Pânico acionado",
-    "ALARM_MUTED": "🔇 Alarme silenciado no dispositivo",
+    "GAS_CRITICO": "Gás crítico (PERIGO)",
+    "GAS_ELEVADO": "Gás elevado (ATENÇÃO)",
+    "RISCO_NORMALIZADO": "Risco normalizado",
+    "PANICO_ACIONADO": "Pânico acionado",
+    "ALARM_MUTED": "Alarme silenciado no dispositivo",
 }
+
+
+@st.cache_data
+def carregar_icone_data_uri(nome_arquivo: str) -> str | None:
+    caminho = ICONS_DIR / nome_arquivo
+    if not caminho.exists():
+        return None
+    conteudo = base64.b64encode(caminho.read_bytes()).decode("ascii")
+    return f"data:image/svg+xml;base64,{conteudo}"
+
+
+def html_card_status(
+    rotulo: str,
+    valor: str,
+    subtitulo: str = "",
+    arquivo_icone: str | None = None,
+    svg_inline: str | None = None,
+    cor_borda: str = "rgba(255,255,255,0.18)",
+    cor_valor: str | None = None,
+    girar: bool = False,
+) -> str:
+    classe_spin = "cinder-icon-spin" if girar else ""
+    conteudo_icone = ""
+    if arquivo_icone:
+        uri = carregar_icone_data_uri(arquivo_icone)
+        if uri:
+            conteudo_icone = f'<img src="{uri}" alt="{rotulo}" class="{classe_spin}" />'
+    elif svg_inline:
+        conteudo_icone = f'<span class="{classe_spin}" style="display:flex;width:100%;height:100%;">{svg_inline}</span>'
+
+    badge = (
+        f'<span class="cinder-icon-badge" style="border-color:{cor_borda};">{conteudo_icone}</span>'
+        if conteudo_icone
+        else ""
+    )
+    estilo_valor = f' style="color:{cor_valor};"' if cor_valor else ""
+    bloco_sub = f'<div class="cinder-status-sub">{subtitulo}</div>' if subtitulo else ""
+
+    return (
+        f'<div class="cinder-status-card">'
+        f"{badge}"
+        f"<div>"
+        f'<div class="cinder-status-label">{rotulo}</div>'
+        f'<div class="cinder-status-value"{estilo_valor}>{valor}</div>'
+        f"{bloco_sub}"
+        f"</div>"
+        f"</div>"
+    )
+
+
+def html_titulo_sidebar(titulo: str, arquivo_icone: str | None = None, svg_inline: str | None = None) -> str:
+    conteudo = ""
+    if arquivo_icone:
+        uri = carregar_icone_data_uri(arquivo_icone)
+        if uri:
+            conteudo = f'<img src="{uri}" alt="{titulo}" />'
+    elif svg_inline:
+        conteudo = svg_inline
+    badge = f'<span class="cinder-icon-badge-sm">{conteudo}</span>' if conteudo else ""
+    return f'<div class="cinder-sidebar-heading">{badge}<span>{titulo}</span></div>'
 
 
 @st.cache_resource
@@ -128,21 +307,21 @@ repo, cliente = iniciar_backend()
 
 def enviar(comando: str, valor: str) -> None:
     if cliente.publish_command(DEVICE, comando, valor):
-        st.toast(f"Enviado: {comando} → {valor}")
+        st.toast(f"Enviado: {comando} → {valor}", icon=":material/check_circle:")
     else:
-        st.toast("Sem conexão com o broker", icon="⚠️")
+        st.toast("Sem conexão com o broker", icon=":material/warning:")
 
 
-def formatar_buzzer(estado: dict) -> str:
-    """Interpreta o campo `buzzer` (!alarmIsMuted) em conjunto com o risco/pânico."""
+def status_buzzer(estado: dict) -> tuple[str, str, str, str]:
+    """Retorna (valor, subtitulo, chave_svg, cor_borda)."""
     buzzer = estado.get("buzzer")
     if buzzer is None:
-        return "—"
+        return "—", "Aguardando", "buzzer_on", "rgba(255,255,255,0.18)"
     if buzzer == "OFF":
-        return "🔇 Silenciado"
+        return "Silenciado", "Som desabilitado", "buzzer_off", "#94a3b8"
     if estado.get("risk") == "PERIGO" or estado.get("panic"):
-        return "🔊 Tocando"
-    return "🔔 Armado"
+        return "Tocando", "Alarme ativo", "buzzer_on", "#ef4444"
+    return "Armado", "Pronto para soar", "buzzer_on", "#22c55e"
 
 
 def status_limiar(campo: str, valor: float | None) -> tuple[str | None, str]:
@@ -237,10 +416,10 @@ def formatar_valor(valor: float | None, sufixo: str = "ppm", casas: int = 1) -> 
 
 # ---------- Barra lateral: comandos e calibração ----------
 with st.sidebar:
-    st.header("🎛️ Comandos")
+    st.markdown(html_titulo_sidebar("Comandos", arquivo_icone="Conexão.svg"), unsafe_allow_html=True)
     st.caption(f"Dispositivo: `{DEVICE}` • Broker: `{config.MQTT_HOST}:{config.MQTT_PORT}`")
 
-    st.subheader("Cooler")
+    st.markdown(html_titulo_sidebar("Cooler", arquivo_icone="Ventoinha.svg"), unsafe_allow_html=True)
     c1, c2, c3 = st.columns(3)
     if c1.button("Ligar", width="stretch"):
         enviar("fan", "LIGAR")
@@ -249,21 +428,21 @@ with st.sidebar:
     if c3.button("Auto", width="stretch"):
         enviar("fan", "AUTO")
 
-    st.subheader("Alarme")
+    st.markdown(html_titulo_sidebar("Alarme", svg_inline=INLINE_SVGS["buzzer_on"]), unsafe_allow_html=True)
     a1, a2 = st.columns(2)
-    if a1.button("🔇 Silenciar", width="stretch"):
+    if a1.button("Silenciar", icon=":material/volume_off:", width="stretch"):
         enviar("mute", "SILENCIAR")
-    if a2.button("🔔 Reativar", width="stretch"):
+    if a2.button("Reativar", icon=":material/notifications_active:", width="stretch"):
         enviar("mute", "REATIVAR")
 
-    st.subheader("Pânico")
-    if st.button("🚨 Ativar pânico", type="primary", width="stretch"):
+    st.markdown(html_titulo_sidebar("Pânico", svg_inline=INLINE_SVGS["panico"]), unsafe_allow_html=True)
+    if st.button("Ativar pânico", icon=":material/emergency_home:", type="primary", width="stretch"):
         enviar("panic", "ATIVAR")
-    if st.button("Desativar pânico", width="stretch"):
+    if st.button("Desativar pânico", icon=":material/check_circle:", width="stretch"):
         enviar("panic", "DESATIVAR")
 
     st.divider()
-    with st.expander("⚙️ Calibração remota (R0)", expanded=False):
+    with st.expander("Calibração remota (R0)", icon=":material/tune:", expanded=False):
         st.caption(
             "Recalibra o R0 dos sensores MQ-135 e MQ-4 na flash da ESP32. "
             "Execute apenas com os sensores aquecidos (1–2 min) em ambiente de ar limpo."
@@ -274,6 +453,7 @@ with st.sidebar:
         )
         if st.button(
             "Calibrar sensores",
+            icon=":material/build:",
             disabled=not confirmar_calibracao,
             width="stretch",
         ):
@@ -283,9 +463,9 @@ with st.sidebar:
 # ---------- Painel principal: redesenha a cada N segundos ----------
 cabecalho_esq, cabecalho_dir = st.columns([3, 1])
 with cabecalho_esq:
-    st.title("🔥 Cinder Gas Monitor")
+    st.title(":material/local_fire_department: Cinder Gas Monitor")
 with cabecalho_dir:
-    janela_selecionada = st.selectbox(
+    st.selectbox(
         "Período dos gráficos",
         options=list(JANELAS_TEMPO.keys()),
         index=1,
@@ -296,7 +476,10 @@ with cabecalho_dir:
 @st.fragment(run_every=config.DASHBOARD_REFRESH_S)
 def painel():
     if not cliente.conectado:
-        st.error(f"Sem conexão com o broker {config.MQTT_HOST}:{config.MQTT_PORT}. Tentando reconectar...")
+        st.error(
+            f"Sem conexão com o broker {config.MQTT_HOST}:{config.MQTT_PORT}. Tentando reconectar...",
+            icon=":material/wifi_off:",
+        )
 
     estado = repo.estado_atual(DEVICE)
     ultima = repo.ultima_leitura(DEVICE)
@@ -305,47 +488,122 @@ def painel():
 
     # Banner de destaque conforme criticidade
     if panico_ativo:
-        st.error("🚨 **MODO PÂNICO ATIVO** — Ventilação forçada e alarme acionados.")
+        st.error(
+            "**MODO PÂNICO ATIVO** — Ventilação forçada e alarme acionados.",
+            icon=":material/emergency_home:",
+        )
     elif risco == "PERIGO":
-        st.error("🔴 **NÍVEL DE PERIGO** — Concentração crítica detectada. Exaustão ativa.")
+        st.error(
+            "**NÍVEL DE PERIGO** — Concentração crítica detectada. Exaustão ativa.",
+            icon=":material/error:",
+        )
     elif risco == "ATENCAO":
-        st.warning("🟡 **NÍVEL DE ATENÇÃO** — Concentração elevada. Monitore o ambiente.")
+        st.warning(
+            "**NÍVEL DE ATENÇÃO** — Concentração elevada. Monitore o ambiente.",
+            icon=":material/warning:",
+        )
 
-    # Estado dos atuadores
+    # Estado dos atuadores (todos os 5 cards padronizados no mesmo tamanho)
     conexao = estado.get("connection")
-    rotulo_conexao = "🟢 ONLINE" if conexao == "ONLINE" else ("🔴 OFFLINE" if conexao == "OFFLINE" else "⚪ —")
+    cor_conexao = "#22c55e" if conexao == "ONLINE" else ("#ef4444" if conexao == "OFFLINE" else "rgba(255,255,255,0.18)")
+    cor_txt_conexao = "#22c55e" if conexao == "ONLINE" else ("#ef4444" if conexao == "OFFLINE" else None)
+
+    cor_risco = {"NORMAL": "#22c55e", "ATENCAO": "#f59e0b", "PERIGO": "#ef4444"}.get(risco, "rgba(255,255,255,0.18)")
+    cor_txt_risco = {"NORMAL": "#22c55e", "ATENCAO": "#f59e0b", "PERIGO": "#ef4444"}.get(risco)
+
+    fan_ligado = estado.get("fan") == "ON"
+    cor_fan = "#38bdf8" if fan_ligado else "rgba(255,255,255,0.18)"
+    fan_valor = estado.get("fan", "—")
+    fan_modo = estado.get("fan_mode", "—")
+
+    buz_valor, buz_sub, buz_svg, buz_cor = status_buzzer(estado)
+    cor_panico = "#ef4444" if panico_ativo else "rgba(255,255,255,0.18)"
 
     with st.container(border=True):
         s = st.columns(5)
-        s[0].metric("ESP32", rotulo_conexao)
-        s[1].metric("Risco", f"{ICONE_RISCO.get(risco, '⚪')} {risco or '—'}")
-        s[2].metric("Cooler", f"{estado.get('fan', '—')} ({estado.get('fan_mode', '—')})")
-        s[3].metric("Buzzer", formatar_buzzer(estado))
-        s[4].metric("Pânico", "🚨 ATIVO" if panico_ativo else "Inativo")
+        s[0].markdown(
+            html_card_status(
+                "ESP32",
+                conexao or "—",
+                subtitulo=f"ID: {DEVICE}",
+                arquivo_icone="Conexão.svg",
+                cor_borda=cor_conexao,
+                cor_valor=cor_txt_conexao,
+            ),
+            unsafe_allow_html=True,
+        )
+        s[1].markdown(
+            html_card_status(
+                "Risco",
+                risco or "—",
+                subtitulo="Classificação local",
+                svg_inline=INLINE_SVGS["risco"],
+                cor_borda=cor_risco,
+                cor_valor=cor_txt_risco,
+            ),
+            unsafe_allow_html=True,
+        )
+        s[2].markdown(
+            html_card_status(
+                "Cooler",
+                fan_valor,
+                subtitulo=f"Modo: {fan_modo}",
+                arquivo_icone="Ventoinha.svg",
+                cor_borda=cor_fan,
+                cor_valor="#38bdf8" if fan_ligado else None,
+                girar=fan_ligado,
+            ),
+            unsafe_allow_html=True,
+        )
+        s[3].markdown(
+            html_card_status(
+                "Buzzer",
+                buz_valor,
+                subtitulo=buz_sub,
+                svg_inline=INLINE_SVGS[buz_svg],
+                cor_borda=buz_cor,
+                cor_valor="#ef4444" if buz_valor == "Tocando" else None,
+            ),
+            unsafe_allow_html=True,
+        )
+        s[4].markdown(
+            html_card_status(
+                "Pânico",
+                "ATIVO" if panico_ativo else "Inativo",
+                subtitulo="Acionamento manual",
+                svg_inline=INLINE_SVGS["panico"],
+                cor_borda=cor_panico,
+                cor_valor="#ef4444" if panico_ativo else None,
+            ),
+            unsafe_allow_html=True,
+        )
 
-    with st.expander("🎛️ Comandos rápidos", expanded=False):
+    with st.expander("Comandos rápidos", icon=":material/tune:", expanded=False):
         q1, q2, q3, q4 = st.columns(4)
-        if q1.button("🚨 Ativar pânico", type="primary", width="stretch", key="q_panic_on"):
+        if q1.button("Ativar pânico", icon=":material/emergency_home:", type="primary", width="stretch", key="q_panic_on"):
             enviar("panic", "ATIVAR")
-        if q2.button("Desativar pânico", width="stretch", key="q_panic_off"):
+        if q2.button("Desativar pânico", icon=":material/check_circle:", width="stretch", key="q_panic_off"):
             enviar("panic", "DESATIVAR")
-        if q3.button("🔇 Silenciar", width="stretch", key="q_mute"):
+        if q3.button("Silenciar", icon=":material/volume_off:", width="stretch", key="q_mute"):
             enviar("mute", "SILENCIAR")
-        if q4.button("🔔 Reativar", width="stretch", key="q_unmute"):
+        if q4.button("Reativar", icon=":material/notifications_active:", width="stretch", key="q_unmute"):
             enviar("mute", "REATIVAR")
 
     if ultima is None:
-        st.info("Aguardando telemetria da ESP32...")
+        st.info("Aguardando telemetria da ESP32...", icon=":material/sensors:")
         return
 
     idade = (datetime.now() - ultima.recebido_em).total_seconds()
     if idade > config.TELEMETRIA_TIMEOUT_S:
-        st.warning(f"Última telemetria há {idade:.0f} s: os dados podem estar desatualizados.")
+        st.warning(
+            f"Última telemetria há {idade:.0f} s: os dados podem estar desatualizados.",
+            icon=":material/schedule:",
+        )
     else:
         st.caption(f"Última atualização: {ultima.recebido_em.strftime('%H:%M:%S')} (há {idade:.0f} s)")
 
     # Leituras principais
-    st.subheader("Leituras principais")
+    st.subheader(":material/sensors: Leituras principais")
     m = st.columns(4)
 
     delta_ch4, cor_ch4 = status_limiar("ch4", ultima.ch4)
@@ -379,7 +637,7 @@ def painel():
             st.metric("Temperatura", "Sensor inválido", delta="Desconectado", delta_color="inverse")
 
     # Outros gases (sempre visível abaixo das leituras principais)
-    st.subheader("Outros gases")
+    st.subheader(":material/science: Outros gases")
     col_mq135, col_mq4 = st.columns(2)
     with col_mq135.container(border=True):
         st.markdown("**MQ-135 — Qualidade do Ar**")
@@ -406,8 +664,8 @@ def painel():
     df_completo = pd.DataFrame([l.model_dump() for l in leituras])
     df = filtrar_periodo(df_completo, st.session_state.get("filtro_periodo", "Últimos 15 min"))
 
-    st.subheader("Histórico de telemetria")
-    abas = st.tabs(["📊 Combinado", "CH₄", "CO₂", "Fumaça", "Temperatura"])
+    st.subheader(":material/show_chart: Histórico de telemetria")
+    abas = st.tabs([":material/stacked_line_chart: Combinado", "CH₄", "CO₂", "Fumaça", "Temperatura"])
 
     with abas[0]:
         st.plotly_chart(
@@ -432,7 +690,7 @@ def painel():
                 key=f"graf_{campo}",
             )
 
-    st.subheader("Histórico — Outros gases")
+    st.subheader(":material/analytics: Histórico — Outros gases")
     selecionados = st.multiselect(
         "Gases para plotar",
         options=list(GASES_SECUNDARIOS.keys()),
@@ -451,7 +709,7 @@ def painel():
         st.caption("Selecione ao menos um gás acima para visualizar o gráfico.")
 
     # Alertas
-    st.subheader("Últimos alertas")
+    st.subheader(":material/notifications: Últimos alertas")
     eventos = repo.ultimos_eventos(DEVICE)
     if eventos:
         st.dataframe(
