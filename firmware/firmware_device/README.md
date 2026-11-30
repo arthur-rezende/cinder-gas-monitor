@@ -43,7 +43,7 @@ Definida em `config.h`:
 | `PIN_GREEN` | `19` | LED RGB (ânodo comum — `LOW` acende) |
 | `PIN_BLUE` | `18` | LED RGB (ânodo comum — `LOW` acende) |
 | `PIN_BUZZER` | `15` | Buzzer (`tone` em `1200 Hz`, ciclo `250 ms` ligado / `500 ms` desligado) |
-| `PIN_RELE` | `25` | Módulo relé do ventilador (ativo em `LOW`) |
+| `PIN_RELE` | `25` | Acionamento do ventilador via transistor NPN `2N2222` (ativo em `HIGH`) |
 | `PIN_BTN_1` | `16` | Botão Pânico (alterna liga/desliga ao soltar) |
 | `PIN_BTN_2` | `17` | Botão Silenciar alarme por `60 s` (aciona ao soltar) |
 | `PIN_ONE_WIRE` | `4` | Sensor de temperatura DS18B20 |

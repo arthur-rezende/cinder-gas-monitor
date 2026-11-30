@@ -40,8 +40,8 @@ void turnOnLight(int lightPin) {
 
 void controlFan(bool turnOn) {
   fanOn = turnOn;
-  // Módulo relé ativo em LOW
-  digitalWrite(PIN_RELE, turnOn ? LOW : HIGH);
+  // Acionamento via transistor NPN (2N2222): HIGH liga, LOW desliga
+  digitalWrite(PIN_RELE, turnOn ? HIGH : LOW);
 }
 
 void setAlarmMuted(bool muted) {
