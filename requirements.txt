@@ -12,3 +12,7 @@ pandas
 
 # Testes
 pytest
+
+
+#bibliotecas pra lidar com banco de dados
+psycopg2-binary>=2.9.9,<3.0

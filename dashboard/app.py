@@ -3,7 +3,7 @@
 import base64
 import logging
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # O streamlit run não põe a raiz do projeto no sys.path; sem isso, "import backend" falha
@@ -14,7 +14,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from backend import config
-from backend.data.repository import MemoryRepository
+from backend.data.repository import PostgresRepository
 from backend.ingestor.handlers import make_handlers
 from backend.ingestor.mqtt_client import CinderMQTTClient
 
@@ -290,7 +290,12 @@ def html_titulo_sidebar(titulo: str, arquivo_icone: str | None = None, svg_inlin
 @st.cache_resource
 def iniciar_backend():
     """Roda UMA vez por servidor Streamlit: cria o repositório e liga o MQTT em segundo plano."""
-    repo = MemoryRepository(config.MAX_LEITURAS, config.MAX_ALERTAS)
+    repo = PostgresRepository(
+        database_url=config.DATABASE_URL,
+        intervalo_persistencia_s=config.PERSIST_INTERVAL_S,
+        retencao_medicoes_dias=config.RETENCAO_MEDICOES_DIAS,
+        max_pontos_dashboard=config.MAX_PONTOS_DASHBOARD,
+    )
     cliente = CinderMQTTClient(
         config.MQTT_HOST, config.MQTT_PORT,
         username=config.MQTT_USER, password=config.MQTT_PASSWORD,
@@ -340,7 +345,7 @@ def filtrar_periodo(df: pd.DataFrame, janela: str) -> pd.DataFrame:
     delta = JANELAS_TEMPO.get(janela)
     if delta is None or df.empty:
         return df
-    corte = datetime.now() - delta
+    corte = datetime.now().astimezone() - delta
     filtrado = df[df["recebido_em"] >= corte]
     return filtrado if not filtrado.empty else df.tail(1)
 
@@ -593,7 +598,7 @@ def painel():
         st.info("Aguardando telemetria da ESP32...", icon=":material/sensors:")
         return
 
-    idade = (datetime.now() - ultima.recebido_em).total_seconds()
+    idade = (datetime.now().astimezone() - ultima.recebido_em).total_seconds()
     if idade > config.TELEMETRIA_TIMEOUT_S:
         st.warning(
             f"Última telemetria há {idade:.0f} s: os dados podem estar desatualizados.",

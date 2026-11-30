@@ -2,7 +2,7 @@
 
 # dataClasses/Pydantic: Leitura, Evento
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +12,9 @@ class Leitura(BaseModel):
     model_config = ConfigDict(extra="allow")   # campo novo no firmware não quebra nada
 
     device_id: str
-    recebido_em: datetime = Field(default_factory=datetime.now)
+    recebido_em: datetime = Field(
+    default_factory=lambda: datetime.now(timezone.utc)
+    )
 
     temperature: float | None = None
     temperature_valid: bool | None = None
@@ -52,7 +54,9 @@ class Evento(BaseModel):
     """cinder/<device>/alerts"""
     device_id: str
     tipo: str   # GAS_CRITICO, GAS_ELEVADO, RISCO_NORMALIZADO, PANICO_ACIONADO, ALARM_MUTED
-    recebido_em: datetime = Field(default_factory=datetime.now)
+    recebido_em: datetime = Field(
+    default_factory=lambda: datetime.now(timezone.utc)
+    )
 
 
 class EstadoBotoes(BaseModel):
@@ -61,4 +65,6 @@ class EstadoBotoes(BaseModel):
 
     panic: str | None = None   # PRESSED | RELEASED
     mute: str | None = None    # PRESSED | RELEASED
-    atualizado_em: datetime = Field(default_factory=datetime.now)
+    atualizado_em: datetime = Field(
+    default_factory=lambda: datetime.now(timezone.utc)
+    )
